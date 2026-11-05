@@ -2,3 +2,5 @@ vendor/
 composer.lock
 .DS_STORE
 /nbproject/private/
+.phpunit.result.cache
+.phpunit.cache/
