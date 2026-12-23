@@ -14,6 +14,8 @@ class Api {
 
 	private $api_endpoint = "https://api.accredible.com/v1/";
 
+	private $client;
+
 	/**
 	 * Set API Key
 	 * @param String $key
@@ -35,10 +37,12 @@ class Api {
      * Contruct API instance
      * @param String $api_key
      * @param boolean|null $test
+     * @param Client|null $client Guzzle client used for all requests, e.g. one with a mock handler in tests
      * @return null
      */
-    public function __construct($api_key, $test = null){
+    public function __construct($api_key, $test = null, ?Client $client = null){
         $this->setAPIKey($api_key);
+        $this->client = $client ?? new Client();
 
         if (! is_null($test) ) {
     	    //$this->api_endpoint = "https://staging.accredible.com/v1/";
@@ -66,7 +70,7 @@ class Api {
      * @return stdObject
      */
 	public function get_credential($id){
-		$client = new \GuzzleHttp\Client();
+		$client = $this->client;
 
 		$params = array('headers' =>  array('Authorization' => 'Token token="'.$this->getAPIKey().'"'));
 
@@ -87,11 +91,11 @@ class Api {
          * TODO replace with method using /credentials/search end point 
 	 */
 	public function get_credentials($group_id = null, $email = null, $page_size = null, $page = 1){
-		$client = new \GuzzleHttp\Client();
+		$client = $this->client;
 
 		$params = array('headers' =>  array('Authorization' => 'Token token="'.$this->getAPIKey().'"'));
 
-		$response = $client->get($this->api_endpoint. 'all_credentials?group_id=' . $group_id . '&email=' . rawurlencode($email) . '&page_size=' . $page_size . '&page=' . $page, $params);
+		$response = $client->get($this->api_endpoint. 'all_credentials?group_id=' . $group_id . '&email=' . rawurlencode((string) $email) . '&page_size=' . $page_size . '&page=' . $page, $params);
 
 		$result = json_decode($response->getBody());
 		return $result;
@@ -125,7 +129,7 @@ class Api {
 		    )
 		);
 
-		$client = new \GuzzleHttp\Client();
+		$client = $this->client;
 
 		$params = array('Authorization' => 'Token token="'.$this->getAPIKey().'"');
 
@@ -167,7 +171,7 @@ class Api {
             )
         );
 
-        $client = new \GuzzleHttp\Client();
+        $client = $this->client;
 
         $params = array('Authorization' => 'Token token="'.$this->getAPIKey().'"');
 
@@ -209,7 +213,7 @@ class Api {
 		);
 		$data = $this->strip_empty_keys($data);
 
-		$client = new \GuzzleHttp\Client();
+		$client = $this->client;
 
         $params = array('Authorization' => 'Token token="'.$this->getAPIKey().'"');
 
@@ -229,7 +233,7 @@ class Api {
 	 * @return stdObject
 	 */
 	public function delete_credential($id){
-		$client = new \GuzzleHttp\Client();
+		$client = $this->client;
 
 		$response = $client->delete($this->api_endpoint.'credentials/' . $id, array('headers' =>  array('Authorization' => 'Token token="'.$this->getAPIKey().'"')));
 
@@ -261,7 +265,7 @@ class Api {
 		    )
 		);
 
-		$client = new \GuzzleHttp\Client();
+		$client = $this->client;
 
 		$response = $client->post($this->api_endpoint.'issuer/groups', array(
 		    'headers' =>  array('Authorization' => 'Token token="'.$this->getAPIKey().'"'),
@@ -279,7 +283,7 @@ class Api {
 	 * @return stdObject
 	 */
 	public function get_group($id){
-		$client = new \GuzzleHttp\Client();
+		$client = $this->client;
 
 		$response = $client->get($this->api_endpoint.'issuer/groups/' . $id, array('headers' =>  array('Authorization' => 'Token token="'.$this->getAPIKey().'"')));
 
@@ -297,7 +301,7 @@ class Api {
          * note missing group name parameter
 	 */
 	/*public function get_groups($page_size = nil, $page = 1){
-		$client = new \GuzzleHttp\Client();
+		$client = $this->client;
 
 		$response = $client->get($this->api_endpoint.'issuer/all_groups?page_size=' . $page_size . '&page=' . $page, array('headers' =>  array('Authorization' => 'Token token="'.$this->getAPIKey().'"')));
 
@@ -315,7 +319,7 @@ class Api {
          * @return type
          */
         public function search_groups($name, $meta_data, $page = 1, $page_size=50){
-		$client = new \GuzzleHttp\Client();
+		$client = $this->client;
                 $json_data = array('meta_data' => $meta_data, $page =>1,$page_size=>50); // not sure I can put the paging here
 
 
@@ -347,7 +351,7 @@ class Api {
 		);
 		$data = $this->strip_empty_keys($data);
 
-		$client = new \GuzzleHttp\Client();
+		$client = $this->client;
 
 		$response = $client->put($this->api_endpoint.'issuer/groups/'.$id, array(
 		    'headers' =>  array('Authorization' => 'Token token="'.$this->getAPIKey().'"'),
@@ -365,7 +369,7 @@ class Api {
 	 * @return stdObject
 	 */
 	public function delete_group($id){
-		$client = new \GuzzleHttp\Client();
+		$client = $this->client;
 
 		$response = $client->delete($this->api_endpoint.'issuer/groups/' . $id, array('headers' =>  array('Authorization' => 'Token token="'.$this->getAPIKey().'"')));
 
@@ -381,7 +385,7 @@ class Api {
      * @return stdObject
      */
     public function get_designs($page_size, $page = 1){
-        $client = new \GuzzleHttp\Client();
+        $client = $this->client;
 
         $response = $client->get($this->api_endpoint.'issuer/all_designs?page_size=' . $page_size . '&page=' . $page, array('headers' =>  array('Authorization' => 'Token token="'.$this->getAPIKey().'"')));
 
@@ -396,7 +400,7 @@ class Api {
      */
     public function create_evidence_item($evidence_item, $credential_id){
 
-        $client = new \GuzzleHttp\Client();
+        $client = $this->client;
 
         $response = $client->post($this->api_endpoint.'credentials/'.$credential_id.'/evidence_items', array(
             'headers' =>  array('Authorization' => 'Token token="'.$this->getAPIKey().'"'),
@@ -444,9 +448,9 @@ class Api {
     public function create_evidence_item_duration($start_date, $end_date, $credential_id, $hidden = false){
 
         $duration_info = array(
-            'start_date' =>  date("Y-m-d", strtotime($start_date)),
-            'end_date' => date("Y-m-d", strtotime($end_date)),
-            'duration_in_days' => floor( (strtotime($end_date) - strtotime($start_date)) / 86400)
+            'start_date' =>  date("Y-m-d", strtotime((string) $start_date)),
+            'end_date' => date("Y-m-d", strtotime((string) $end_date)),
+            'duration_in_days' => floor( (strtotime((string) $end_date) - strtotime((string) $start_date)) / 86400)
         );
 
         // multi day duration
@@ -534,7 +538,7 @@ class Api {
 
         $data = $this->strip_empty_keys($data);
 
-        $client = new \GuzzleHttp\Client();
+        $client = $this->client;
 
         $response = $client->post($this->api_endpoint.'sso/generate_link', array(
             'headers' =>  array('Authorization' => 'Token token="'.$this->getAPIKey().'"'),
@@ -554,7 +558,7 @@ class Api {
 	 * @return stdObject
 	 */
 	public function send_batch_requests($requests){
-		$client = new \GuzzleHttp\Client();
+		$client = $this->client;
 
 		$response = $client->post($this->api_endpoint.'batch', array(
 		    'headers' =>  array('Authorization' => 'Token token="'.$this->getAPIKey().'"'),

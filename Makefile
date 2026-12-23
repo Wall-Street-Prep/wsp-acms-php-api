@@ -1,10 +1,9 @@
 
 install:
-	composer install --no-interaction --dev
+	composer install --no-interaction
 
 update:
 	composer update
 
 test:
-	vendor/bin/phpunit tests
-
+	vendor/bin/phpunit

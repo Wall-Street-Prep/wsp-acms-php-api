@@ -2,72 +2,12 @@
 
 namespace ACMS\Tests;
 
-use ACMS\Api;
+class ApiEvidenceTest extends ApiTestCase {
 
-// backward compatibility
-if (!class_exists('\PHPUnit\Framework\TestCase') &&
-    class_exists('\PHPUnit_Framework_TestCase')) {
-    class_alias('\PHPUnit_Framework_TestCase', 'PHPUnit\Framework\TestCase');
-}
+    const EVIDENCE_URI = self::ENDPOINT . 'credentials/10/evidence_items';
 
-use PHPUnit\Framework\TestCase;
-
-//fwrite(STDERR, print_r($example_credential, TRUE));
-
-// TODO: Add mocked response tests for speed
-
-class ApiTestEvidence extends TestCase {
-    
-    private $group;
-    private $credential;
-
-    private $group;
-    private $credential;
-
-    // backward compatibility
-    public function expectException($exception) {
-        if (!method_exists('TestCase','expectException')) {
-            $this->setExpectedException($exception);
-        } else {
-            $this->expectException($exception);
-        }
-    }
-
-
-
-    protected function setUp(){
-       
-
-        $this->api = new Api("api key here");
-        // Create a group
-        $group_name = $this->RandomString(20);
-        $this->group = $this->api->create_group($group_name, "Test course", "Test course description.");
-
-        // Create a credential
-        $user_id = 42;
-        $this->credential = $this->api->create_credential("John Doe", "john@example.com", $this->group->group->id, $user_id);
-    }
-
-    protected function tearDown(){
-        // Remove credential
-        $response = $this->api->delete_credential($this->credential->credential->id);
-
-        // Remove group
-    	$response = $this->api->delete_group($this->group->group->id);
-    }
-
-    // http://stackoverflow.com/a/12570458
-    protected function RandomString($length) {
-        $keys = array_merge(range(0,9), range('a', 'z'));
-
-        $key = "";
-        for($i=0; $i < $length; $i++) {
-            $key .= $keys[mt_rand(0, count($keys) - 1)];
-        }
-        return $key;
-    }
-
-    public function testCreateEvidence(){
+    public function testCreateEvidence(): void {
+        $this->queueResponse(['evidence_item' => ['description' => 'test item']]);
         $evidence_item = array(
             "evidence_item" => array(
                 "description" => "test item",
@@ -76,41 +16,89 @@ class ApiTestEvidence extends TestCase {
             )
         );
 
-        //Check we can create an evidence item
-        $evidence_item = $this->api->create_evidence_item($evidence_item, $this->credential->credential->id);
-        $this->assertEquals("test item", $evidence_item->evidence_item->description);
+        $response = $this->api->create_evidence_item($evidence_item, 10);
+
+        $this->assertRequest('POST', self::EVIDENCE_URI);
+        $this->assertSame($evidence_item, $this->lastRequestJson());
+        $this->assertEquals("test item", $response->evidence_item->description);
     }
 
-    public function testCreateEvidenceGrade(){
-        //Check we can create a grade evidence item
-        $evidence_item1 = $this->api->create_evidence_item_grade("90", "some description", $this->credential->credential->id);
-        $this->assertEquals("some description", $evidence_item1->evidence_item->description);
+    public function testCreateEvidenceGrade(): void {
+        $this->queueResponse(['evidence_item' => ['description' => 'some description']]);
 
-        //Check we can't make an invalid grade item
-        $this->expectException("\Exception");
-        $evidence_item2 = $this->api->create_evidence_item_grade("B", "some description", $this->credential->credential->id);
+        $this->api->create_evidence_item_grade("90", "some description", 10);
+
+        $this->assertRequest('POST', self::EVIDENCE_URI);
+        $this->assertSame([
+            'evidence_item' => [
+                'description' => 'some description',
+                'category' => 'grade',
+                'string_object' => '90',
+                'hidden' => false,
+            ],
+        ], $this->lastRequestJson());
     }
 
-    public function testCreateEvidenceDuration(){
-        //Check we can create a duration evidence item
-        $evidence_item1 = $this->api->create_evidence_item_duration(date("Y-m-d", strtotime("2017-10-01")), date("Y-m-d", strtotime("2017-10-10")), $this->credential->credential->id);
-        $this->assertEquals("Completed in 9 days", $evidence_item1->evidence_item->description);
+    public function testCreateEvidenceGradeRejectsInvalidGrade(): void {
+        $this->expectException(\InvalidArgumentException::class);
 
-        //Check we can't make an invalid duration item
-        $this->expectException("\Exception");
-        $evidence_item2 = $this->api->create_evidence_item_duration(date("Y-m-d", strtotime("2017-10-01")), date("Y-m-d", strtotime("2017-10-01")), $this->credential->credential->id);
+        $this->api->create_evidence_item_grade("B", "some description", 10);
     }
 
-    public function testCreateEvidenceTranscript(){
+    public function testCreateEvidenceDuration(): void {
+        $this->queueResponse(['evidence_item' => ['description' => 'Completed in 9 days']]);
+
+        $this->api->create_evidence_item_duration("2017-10-01", "2017-10-10", 10);
+
+        $this->assertRequest('POST', self::EVIDENCE_URI);
+        $evidence_item = $this->lastRequestJson()['evidence_item'];
+        $this->assertSame('Completed in 9 days', $evidence_item['description']);
+        $this->assertSame('course_duration', $evidence_item['category']);
+        $this->assertSame(
+            ['start_date' => '2017-10-01', 'end_date' => '2017-10-10', 'duration_in_days' => 9],
+            json_decode($evidence_item['string_object'], true)
+        );
+    }
+
+    public function testCreateEvidenceDurationOfOneDay(): void {
+        $this->queueResponse(['evidence_item' => ['description' => 'Completed in 1 day']]);
+
+        $this->api->create_evidence_item_duration("2017-10-01 20:00", "2017-10-02 08:00", 10);
+
+        $evidence_item = $this->lastRequestJson()['evidence_item'];
+        $this->assertSame('Completed in 1 day', $evidence_item['description']);
+        $this->assertSame(1, json_decode($evidence_item['string_object'], true)['duration_in_days']);
+    }
+
+    public function testCreateEvidenceDurationRejectsSameDay(): void {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->api->create_evidence_item_duration("2017-10-01", "2017-10-01", 10);
+    }
+
+    public function testCreateEvidenceDurationRejectsMissingDates(): void {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->api->create_evidence_item_duration(null, null, 10);
+    }
+
+    public function testCreateEvidenceTranscript(): void {
+        $this->queueResponse(['evidence_item' => ['description' => 'Course Transcript']]);
         $transcript = array(
             "first test" => "10",
             "test 2" => "100",
             "third test" => "50"
         );
 
-        //Check we can create a transcript evidence item
-        $evidence_item1 = $this->api->create_evidence_item_transcript($transcript, $this->credential->credential->id);
-        $this->assertEquals("Course Transcript", $evidence_item1->evidence_item->description);
-    }
+        $this->api->create_evidence_item_transcript($transcript, 10);
 
+        $this->assertRequest('POST', self::EVIDENCE_URI);
+        $evidence_item = $this->lastRequestJson()['evidence_item'];
+        $this->assertSame('Course Transcript', $evidence_item['description']);
+        $this->assertSame([
+            ['category' => 'first test', 'percent' => '10'],
+            ['category' => 'test 2', 'percent' => '100'],
+            ['category' => 'third test', 'percent' => '50'],
+        ], json_decode($evidence_item['string_object'], true));
+    }
 }
